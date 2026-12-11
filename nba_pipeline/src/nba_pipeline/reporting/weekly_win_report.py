@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import html
 import logging
-from dataclasses import dataclass
+import shutil
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -18,7 +19,7 @@ import pandas as pd
 from nba_pipeline.config import GAMES_PER_SEASON, Settings, settings
 from nba_pipeline.modeling import tracking
 from nba_pipeline.modeling.tracking import OVERPERFORMER_COUNT, UNDERPERFORMER_COUNT
-from nba_pipeline.reporting import theme
+from nba_pipeline.reporting import mae_trend, theme
 
 logger = logging.getLogger(__name__)
 
@@ -105,12 +106,21 @@ class WeeklyReport:
     subject: str
     text_body: str
     html_body: str
+    chart_path: Path | None = None
+    chart_cid: str = mae_trend.CHART_CID
+    inline_images: dict[str, Path] = field(default_factory=dict)
 
     def archive(self, cfg: Settings | None = None) -> Path:
         cfg = cfg or settings
         cfg.reports_dir.mkdir(parents=True, exist_ok=True)
+        html_body = self.html_body
+        if self.chart_path and self.chart_path.exists():
+            archived_chart = cfg.reports_dir / f"weekly_mae_trend_{self.as_of}.png"
+            shutil.copy2(self.chart_path, archived_chart)
+            # Local archive viewers can't resolve cid:; use the sibling PNG.
+            html_body = html_body.replace(f"cid:{self.chart_cid}", archived_chart.name)
         path = cfg.reports_dir / f"weekly_win_report_{self.as_of}.html"
-        path.write_text(self.html_body)
+        path.write_text(html_body)
         theme.archive_touched(cfg)
         return path
 
@@ -154,6 +164,7 @@ def build(
     history: pd.DataFrame | None = None,
     metrics: dict | None = None,
     cfg: Settings | None = None,
+    update_mae_history: bool = True,
 ) -> WeeklyReport:
     """Render the weekly digest from a scored prediction frame."""
     cfg = cfg or settings
@@ -166,12 +177,37 @@ def build(
     )
     table = _table_frame(predictions)
 
+    chart_file: Path | None = None
+    if summary.get("season_started"):
+        points = mae_trend.prepare_history(
+            summary, season=season, cfg=cfg, update=update_mae_history
+        )
+        chart_file = mae_trend.render_chart(
+            points, season=season, cfg=cfg, as_of=as_of
+        )
+
+    inline_images = (
+        {mae_trend.CHART_CID: chart_file} if chart_file and chart_file.exists() else {}
+    )
     return WeeklyReport(
         season=season,
         as_of=as_of,
         subject=_subject(season, as_of, summary),
-        text_body=_render_text(season, as_of, summary, table, deltas, metrics),
-        html_body=_render_html(season, as_of, summary, table, deltas, metrics),
+        text_body=_render_text(
+            season, as_of, summary, table, deltas, metrics, has_chart=bool(inline_images)
+        ),
+        html_body=_render_html(
+            season,
+            as_of,
+            summary,
+            table,
+            deltas,
+            metrics,
+            chart_cid=mae_trend.CHART_CID if inline_images else None,
+        ),
+        chart_path=chart_file,
+        chart_cid=mae_trend.CHART_CID,
+        inline_images=inline_images,
     )
 
 
@@ -193,6 +229,8 @@ def _render_text(
     table: pd.DataFrame,
     deltas: dict | None,
     metrics: dict | None,
+    *,
+    has_chart: bool = False,
 ) -> str:
     lines = [
         f"NBA {season} WIN PREDICTOR — WEEKLY REPORT",
@@ -258,6 +296,13 @@ def _render_text(
             "efficiency. Proj 82 = banked wins plus the projected remainder.",
             "Err = wins above or below the pre-season pace at this point.",
             "Seed / Tier = projected conference standings (top 6 playoffs, 7–10 play-in).",
+        ]
+    if has_chart:
+        lines += [
+            "",
+            "WEEKLY MAE TREND",
+            "  See the chart at the bottom of the HTML email (pre-season + in-season",
+            "  MAE over reported weeks, with Δ bars for pre-season MAE).",
         ]
     return "\n".join(lines)
 
@@ -327,6 +372,8 @@ def _render_html(
     table: pd.DataFrame,
     deltas: dict | None,
     metrics: dict | None,
+    *,
+    chart_cid: str | None = None,
 ) -> str:
     started = bool(summary.get("season_started"))
     progress = summary.get("season_progress_pct")
@@ -383,12 +430,31 @@ def _render_html(
         )
     sections.append(_html_conference_boards(summary, started=started))
     sections.append(_html_table(table, started))
+    if chart_cid:
+        sections.append(_html_mae_trend(chart_cid))
     sections.append(_html_footer(started))
 
     body = "\n".join(s for s in sections if s)
     return theme.wrap_report_document(
         title=_subject(season, as_of, summary),
         body_html=body,
+    )
+
+
+def _html_mae_trend(chart_cid: str) -> str:
+    return (
+        '<section class="report-section">'
+        "<h2>Weekly MAE trend</h2>"
+        '<p class="report-section-note">'
+        "Pre-season and in-season MAE versus wins banked to date, plus the "
+        "change in pre-season MAE since the prior report. The series grows "
+        "each week as new digests land."
+        "</p>"
+        f'<img class="report-mae-trend" src="cid:{html.escape(chart_cid)}" '
+        'alt="Weekly MAE trend: pre-season and in-season MAE over reported weeks" '
+        'width="860" style="width:100%;max-width:860px;height:auto;display:block;'
+        'border-radius:8px;">'
+        "</section>"
     )
 
 

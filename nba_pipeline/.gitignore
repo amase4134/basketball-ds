@@ -12,6 +12,7 @@ logs/
 data/raw/
 data/curated/**/*.parquet
 data/meta/*.parquet
+data/meta/weekly_mae_trend.png
 data/meta/reports/
 !data/raw/.gitkeep
 !data/meta/.gitkeep
