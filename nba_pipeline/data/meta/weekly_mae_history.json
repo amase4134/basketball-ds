@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "seasons": {
+    "2026-27": [
+      {
+        "as_of": "2026-10-23",
+        "games_played_avg": 1.1,
+        "mae_preseason": 0.5,
+        "mae_inseason": 0.18,
+        "delta_preseason": null
+      },
+      {
+        "as_of": "2026-10-30",
+        "games_played_avg": 4.7,
+        "mae_preseason": 0.91,
+        "mae_inseason": 0.58,
+        "delta_preseason": 0.41
+      },
+      {
+        "as_of": "2026-11-06",
+        "games_played_avg": 8.2,
+        "mae_preseason": 1.37,
+        "mae_inseason": 0.6,
+        "delta_preseason": 0.46
+      },
+      {
+        "as_of": "2026-11-11",
+        "games_played_avg": 10.7,
+        "mae_preseason": 1.6,
+        "mae_inseason": 0.7,
+        "delta_preseason": 0.23
+      },
+      {
+        "as_of": "2026-11-13",
+        "games_played_avg": 11.6,
+        "mae_preseason": 1.73,
+        "mae_inseason": 0.86,
+        "delta_preseason": 0.13
+      },
+      {
+        "as_of": "2026-11-20",
+        "games_played_avg": 15.1,
+        "mae_preseason": 2.05,
+        "mae_inseason": 0.96,
+        "delta_preseason": 0.32
+      },
+      {
+        "as_of": "2026-11-27",
+        "games_played_avg": 18.0,
+        "mae_preseason": 2.66,
+        "mae_inseason": 1.12,
+        "delta_preseason": 0.61
+      },
+      {
+        "as_of": "2026-12-04",
+        "games_played_avg": 21.7,
+        "mae_preseason": 2.78,
+        "mae_inseason": 1.26,
+        "delta_preseason": 0.12
+      },
+      {
+        "as_of": "2026-12-11",
+        "games_played_avg": 22.8,
+        "mae_preseason": 2.99,
+        "mae_inseason": 1.36,
+        "delta_preseason": 0.21
+      }
+    ]
+  }
+}

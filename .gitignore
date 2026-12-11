@@ -26,6 +26,7 @@ nba_pipeline/data/raw/
 nba_pipeline/data/curated/**/*.parquet
 nba_pipeline/data/meta/*.parquet
 nba_pipeline/data/meta/*.log
+nba_pipeline/data/meta/weekly_mae_trend.png
 
 # Local Obsidian state
 **/.obsidian/workspace.json

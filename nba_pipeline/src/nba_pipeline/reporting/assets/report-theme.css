@@ -514,6 +514,17 @@ table.report-table {
   font-size: 0.9rem;
 }
 
+.report-mae-trend {
+  margin-top: 0.75rem;
+  width: 100%;
+  max-width: 860px;
+  height: auto;
+  display: block;
+  border-radius: 0.55rem;
+  border: 1px solid var(--report-border);
+  background: #f3f4f6;
+}
+
 .report-footer {
   margin-top: 1.75rem;
   padding-top: 1rem;

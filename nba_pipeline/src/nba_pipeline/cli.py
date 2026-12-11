@@ -501,6 +501,8 @@ def send_win_report(
         predictions, summary, history=history, metrics=stored, cfg=cfg
     )
     archived = report.archive(cfg)
+    if report.chart_path:
+        typer.echo(f"MAE trend chart: {report.chart_path}")
 
     try:
         outcome = email_sender.send_report(
@@ -510,6 +512,7 @@ def send_win_report(
             to=to,
             cfg=cfg,
             dry_run=dry_run,
+            inline_images=report.inline_images or None,
         )
     except email_sender.EmailNotConfigured as exc:
         typer.echo(f"Report archived to {archived}")

@@ -35,7 +35,7 @@ from nba_pipeline.modeling.features import (
     roster_strength_by_season,
 )
 from nba_pipeline.transform.clean import clean_player_season_stats, clean_rosters
-from nba_pipeline.reporting import email_sender, weekly_win_report
+from nba_pipeline.reporting import email_sender, mae_trend, weekly_win_report
 
 TARGET = "2026-27"
 TRAINING = ["2021-22", "2022-23", "2023-24", "2024-25", "2025-26"]
@@ -911,6 +911,80 @@ def test_report_html_is_balanced_and_archived(preseason):
     assert (preseason.reports_dir / "report-theme.css").exists()
     assert (preseason.reports_dir / "index.html").exists()
     assert archived.name in (preseason.reports_dir / "index.html").read_text()
+
+
+def test_mae_history_seeds_through_dec_11_and_grows(tmp_path):
+    cfg = Settings(project_root=tmp_path, target_season=TARGET)
+    cfg.ensure_dirs()
+
+    points = mae_trend.ensure_seeded(TARGET, cfg=cfg)
+    assert [row["as_of"] for row in points][-1] == "2026-12-11"
+    assert points[-1]["mae_preseason"] == 2.99
+    assert points[-1]["mae_inseason"] == 1.36
+    assert points[-1]["games_played_avg"] == 22.8
+    assert points[-1]["delta_preseason"] == 0.21
+    assert (cfg.meta_dir / "weekly_mae_history.json").exists()
+
+    grown = mae_trend.upsert_point(
+        TARGET,
+        {
+            "as_of": "2026-12-18",
+            "games_played_avg": 26.0,
+            "mae_preseason": 3.10,
+            "mae_inseason": 1.40,
+        },
+        cfg=cfg,
+    )
+    assert grown[-1]["as_of"] == "2026-12-18"
+    assert grown[-1]["delta_preseason"] == 0.11
+    assert len(grown) == len(points) + 1
+
+
+def test_midseason_report_embeds_mae_trend_chart(midseason):
+    report = report_for(midseason, as_of="2026-12-11")
+    assert f'cid:{mae_trend.CHART_CID}' in report.html_body
+    assert "Weekly MAE trend" in report.html_body
+    assert "WEEKLY MAE TREND" in report.text_body
+    assert report.chart_path is not None and report.chart_path.exists()
+    assert mae_trend.CHART_CID in report.inline_images
+
+    archived = report.archive(midseason)
+    archived_html = archived.read_text()
+    assert f"weekly_mae_trend_{report.as_of}.png" in archived_html
+    assert f"cid:{mae_trend.CHART_CID}" not in archived_html
+    assert (midseason.reports_dir / f"weekly_mae_trend_{report.as_of}.png").exists()
+
+    history = mae_trend.load_points(TARGET, cfg=midseason)
+    assert any(row["as_of"] == "2026-12-11" for row in history)
+
+
+def test_message_attaches_inline_chart_image(tmp_path):
+    chart = tmp_path / "trend.png"
+    # Minimal valid 1x1 PNG.
+    chart.write_bytes(
+        bytes.fromhex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+            "0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+        )
+    )
+    message = email_sender.build_message(
+        subject="Subject",
+        to="to@example.com",
+        sender="from@example.com",
+        text_body="plain",
+        html_body=f'<img src="cid:{mae_trend.CHART_CID}">',
+        inline_images={mae_trend.CHART_CID: chart},
+    )
+    related = [
+        part
+        for part in message.walk()
+        if part.get_content_type() == "image/png"
+    ]
+    assert len(related) == 1
+    assert related[0].get("Content-ID") in {
+        f"<{mae_trend.CHART_CID}>",
+        mae_trend.CHART_CID,
+    }
 
 
 # --- Email transport ------------------------------------------------------

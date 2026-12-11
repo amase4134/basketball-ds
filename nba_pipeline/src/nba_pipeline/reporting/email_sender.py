@@ -102,14 +102,36 @@ def build_message(
     sender: str,
     text_body: str,
     html_body: str,
+    inline_images: dict[str, Path] | None = None,
 ) -> EmailMessage:
-    """A multipart/alternative message; clients pick HTML or plain text."""
+    """A multipart/alternative message; clients pick HTML or plain text.
+
+    ``inline_images`` maps Content-ID (without angle brackets) to a PNG/JPEG
+    path. HTML should reference them as ``cid:<id>``.
+    """
     message = EmailMessage()
     message["Subject"] = subject
     message["From"] = sender
     message["To"] = to
     message.set_content(text_body)
     message.add_alternative(html_body, subtype="html")
+    if inline_images:
+        html_part = message.get_payload()[-1]
+        for cid, path in inline_images.items():
+            raw = Path(path).read_bytes()
+            subtype = "png"
+            suffix = Path(path).suffix.lower().lstrip(".")
+            if suffix in {"jpg", "jpeg"}:
+                subtype = "jpeg"
+            elif suffix in {"gif", "png", "webp"}:
+                subtype = suffix
+            html_part.add_related(
+                raw,
+                maintype="image",
+                subtype=subtype,
+                cid=cid,
+                filename=Path(path).name,
+            )
     return message
 
 
@@ -174,6 +196,7 @@ def send_report(
     to: str | None = None,
     cfg: Settings | None = None,
     dry_run: bool = False,
+    inline_images: dict[str, Path] | None = None,
 ) -> str:
     """Deliver a report and describe the transport that carried it."""
     cfg = cfg or settings
@@ -190,6 +213,7 @@ def send_report(
             sender=config.sender,
             text_body=text_body,
             html_body=html_body,
+            inline_images=inline_images,
         )
         try:
             send_via_smtp(message, config)

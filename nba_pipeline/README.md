@@ -213,10 +213,16 @@ python -m nba_pipeline send-win-report --to me@example.com
 
 It covers the accuracy scorecard, the week-over-week change in each metric, East/West
 projected playoff standings, the top 10 overperformers and bottom 5 underperformers
-versus the pre-season model, and the full 30-team table. Each run also archives the HTML to
-`data/meta/reports/weekly_win_report_YYYY-MM-DD.html`, refreshes
-`data/meta/reports/index.html`, and keeps `report-theme.css` beside the archives so you can
-browse the folder locally without the React explorer.
+versus the pre-season model, the full 30-team table, and a **weekly MAE trend chart** at the
+bottom of the HTML email (pre-season + in-season MAE over reported weeks, with Δ bars).
+
+Each run appends the day's MAE point to `data/meta/weekly_mae_history.json` (seeded with the
+verified 2026-27 Gmail series through 2026-12-11), writes `data/meta/weekly_mae_trend.png`,
+embeds that PNG inline in the SMTP email (`cid:weekly-mae-trend`), archives the HTML to
+`data/meta/reports/weekly_win_report_YYYY-MM-DD.html` plus a sibling
+`weekly_mae_trend_YYYY-MM-DD.png`, refreshes `data/meta/reports/index.html`, and keeps
+`report-theme.css` beside the archives so you can browse the folder locally without the
+React explorer.
 
 Configure delivery once:
 
